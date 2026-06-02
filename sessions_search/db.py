@@ -66,12 +66,15 @@ CREATE TABLE IF NOT EXISTS meta (
 """
 
 
+def _readonly_uri(path: Path) -> str:
+    return f"{path.expanduser().resolve().as_uri()}?mode=ro"
+
+
 def connect(db_path: Path | None = None, *, read_only: bool = False) -> sqlite3.Connection:
     """Open (and, on first use, initialize) the index database."""
     path = db_path or config.INDEX_DB
     if read_only:
-        uri = f"file:{path}?mode=ro"
-        conn = sqlite3.connect(uri, uri=True)
+        conn = sqlite3.connect(_readonly_uri(path), uri=True)
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(path)

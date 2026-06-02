@@ -7,6 +7,7 @@ setups) can point the adapters at fixtures instead of the real home directory.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 HOME = Path.home()
@@ -17,11 +18,16 @@ def _path(env: str, default: Path) -> Path:
     return Path(value).expanduser() if value else default
 
 
+def _data_home() -> Path:
+    if sys.platform == "win32":
+        local_appdata = os.environ.get("LOCALAPPDATA")
+        if local_appdata:
+            return Path(local_appdata)
+    return Path(os.environ.get("XDG_DATA_HOME", HOME / ".local" / "share"))
+
+
 # Where we keep the derived search index (safe to delete; rebuilt by reindex).
-DATA_DIR = _path(
-    "SESSIONS_SEARCH_DATA_DIR",
-    Path(os.environ.get("XDG_DATA_HOME", HOME / ".local" / "share")) / "sessions-search",
-)
+DATA_DIR = _path("SESSIONS_SEARCH_DATA_DIR", _data_home() / "sessions-search")
 INDEX_DB = DATA_DIR / "index.db"
 
 # Source locations for each agent.
