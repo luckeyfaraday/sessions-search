@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+# local index (derived data lives in ~/.local/share/sessions-search)
+*.db
+*.db-shm
+*.db-wal
+# local agent workspace state (not part of the project)
+.context-workspace/
