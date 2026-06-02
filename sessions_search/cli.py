@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -233,9 +234,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     func = getattr(args, "func", None)
-    if func is None:  # no subcommand → reindex + launch TUI
-        return cmd_tui(args)
-    return func(args)
+    try:
+        if func is None:  # no subcommand → reindex + launch TUI
+            return cmd_tui(args)
+        return func(args)
+    except BrokenPipeError:
+        # A downstream reader closed the pipe (e.g. `… | head`). Exit cleanly,
+        # redirecting stdout to devnull so the interpreter's final flush is quiet.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
 
 
 if __name__ == "__main__":
