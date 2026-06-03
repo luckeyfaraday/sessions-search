@@ -16,10 +16,11 @@ Indexing is decoupled and **incremental**: only new or changed sessions are repa
 |-------|--------|
 | Claude Code | `~/.claude/projects/*/*.jsonl` |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl` |
-| opencode | `~/.local/share/opencode/opencode.db` (read-only) |
+| opencode | `~/.local/share/opencode/opencode.db` (read-only; override on Windows if your install stores it elsewhere) |
 | Hermes | `~/.hermes/sessions/*.json` and `*.jsonl` |
 
-The index lives at `~/.local/share/sessions-search/index.db` (derived data — safe to
+The index lives at `~/.local/share/sessions-search/index.db` on Linux/macOS and
+`%LOCALAPPDATA%\sessions-search\index.db` on Windows (derived data — safe to
 delete; it rebuilds).
 
 ## Install
@@ -27,6 +28,13 @@ delete; it rebuilds).
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e .
+```
+
+PowerShell:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
 ```
 
 ## Use
@@ -76,6 +84,13 @@ then `sessions-search show <agent> <source_id>` for a full transcript.
 ```bash
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest
+```
+
+PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pytest
 ```
 
 Each agent has an adapter in `sessions_search/adapters/`; add a new agent by writing

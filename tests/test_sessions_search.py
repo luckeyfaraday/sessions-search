@@ -246,3 +246,15 @@ def test_parse_ts():
     assert parse_ts(1775481917000) == 1775481917  # ms -> s
     assert parse_ts(None) is None
     assert parse_ts("not a date") is None
+
+
+def test_read_only_index_connection_accepts_platform_paths(tmp_path):
+    path = tmp_path / "index.db"
+    conn = db.connect(path)
+    conn.close()
+
+    ro = db.connect(path, read_only=True)
+    try:
+        assert db.get_meta(ro, "schema_version") is not None
+    finally:
+        ro.close()

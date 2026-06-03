@@ -25,7 +25,8 @@ def _open_ro(path: Path) -> sqlite3.Connection:
     SQL level.
     """
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        uri = f"{path.expanduser().resolve().as_uri()}?mode=ro"
+        conn = sqlite3.connect(uri, uri=True)
     except sqlite3.OperationalError:
         conn = sqlite3.connect(path)
         conn.execute("PRAGMA query_only=ON")
