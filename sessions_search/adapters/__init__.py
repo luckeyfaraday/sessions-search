@@ -3,6 +3,7 @@
 from .base import Adapter
 from .claude import ClaudeAdapter
 from .codex import CodexAdapter
+from .grok import GrokAdapter
 from .hermes import HermesAdapter
 from .opencode import OpencodeAdapter
 
@@ -12,6 +13,7 @@ ALL_ADAPTERS: list[type[Adapter]] = [
     CodexAdapter,
     OpencodeAdapter,
     HermesAdapter,
+    GrokAdapter,
 ]
 
 

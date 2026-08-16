@@ -1,8 +1,8 @@
 # sessions-search
 
 Fast full-text search across **all** your agent session histories — Claude Code,
-Codex, opencode, and Hermes — from one place. Type a keyword, phrase, or topic and
-instantly see every session, from any agent, that mentions it.
+Codex, opencode, Hermes, and Grok — from one place. Type a keyword, phrase, or topic
+and instantly see every session, from any agent, that mentions it.
 
 ## How it works
 
@@ -18,6 +18,7 @@ Indexing is decoupled and **incremental**: only new or changed sessions are repa
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl` |
 | opencode | `~/.local/share/opencode/opencode.db` (read-only; override on Windows if your install stores it elsewhere) |
 | Hermes | `~/.hermes/sessions/*.json` and `*.jsonl` |
+| Grok | `~/.grok/sessions/*/*/chat_history.jsonl` |
 
 The index lives at `~/.local/share/sessions-search/index.db` on Linux/macOS and
 `%LOCALAPPDATA%\sessions-search\index.db` on Windows (derived data — safe to
@@ -53,12 +54,12 @@ sessions-search stats                 # per-agent counts + index size
 Type and results stream in as you go. `↑`/`↓` to move, `Enter` to open a session's
 full transcript (query terms highlighted), `Esc`/`q` to go back.
 
-Keys `1`–`4` filter by agent (Claude / Codex / opencode / Hermes). With nothing
-selected, all agents are shown; the first press **focuses** that one agent, further
-keys add more agents, pressing a key again removes it, and selecting all four returns
-to showing everything. The status line shows which agents are active. (While the
-search box is focused, digits type into your query — press `Enter`/`Tab` to move to
-the results list, then `1`–`4` filter.)
+Keys `1`–`5` filter by agent (Claude / Codex / opencode / Hermes / Grok). With
+nothing selected, all agents are shown; the first press **focuses** that one agent,
+further keys add more agents, pressing a key again removes it, and selecting all five
+returns to showing everything. The status line shows which agents are active. (While
+the search box is focused, digits type into your query — press `Enter`/`Tab` to move
+to the results list, then `1`–`5` filter.)
 
 ### Query syntax
 

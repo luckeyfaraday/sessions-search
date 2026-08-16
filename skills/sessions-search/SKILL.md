@@ -2,7 +2,7 @@
 name: sessions-search
 description: >-
   Find past agent sessions by keyword, phrase, or topic across ALL local agents
-  at once (Claude Code, Codex, opencode, Hermes). Use whenever the user wants to
+  at once (Claude Code, Codex, opencode, Hermes, Grok). Use whenever the user wants to
   locate a previous conversation/session — possibly from a different agent than
   the one running — by what was discussed. Examples: "which session did we set up
   the deploy?", "find where I debugged the rate limit", "what did Codex say about
@@ -14,7 +14,7 @@ description: >-
 
 `sessions-search` indexes every local agent session into a SQLite full-text (FTS5)
 index and searches it in milliseconds. It covers **Claude Code, Codex, opencode,
-and Hermes**, so you can find a conversation no matter which agent it happened in —
+Hermes, and Grok**, so you can find a conversation no matter which agent it happened in —
 including sessions that did **not** belong to you, the currently running agent.
 
 It searches **conversation text only** (user + assistant messages and reasoning),
@@ -44,7 +44,7 @@ can parse the results.
    ```
 
    Options:
-   - `--agent claude|codex|opencode|hermes` (repeatable) — limit to specific agents.
+    - `--agent claude|codex|opencode|hermes|grok` (repeatable) — limit to specific agents.
    - `--limit N` — max sessions to return (default 50).
 
 3. **Read a full transcript** of a hit (use the `agent` and `source_id` fields from
@@ -97,4 +97,5 @@ Each result object contains:
 - The index lives at `~/.local/share/sessions-search/index.db` (derived data, safe to
   delete; `reindex` rebuilds it). `sessions-search reindex --full` forces a full rebuild.
 - Source locations: Claude `~/.claude/projects`, Codex `~/.codex/sessions`, opencode
-  `~/.local/share/opencode/opencode.db` (read-only), Hermes `~/.hermes/sessions`.
+  `~/.local/share/opencode/opencode.db` (read-only), Hermes `~/.hermes/sessions`,
+  Grok `~/.grok/sessions`.

@@ -35,3 +35,4 @@ CLAUDE_PROJECTS = _path("SESSIONS_SEARCH_CLAUDE_DIR", HOME / ".claude" / "projec
 CODEX_SESSIONS = _path("SESSIONS_SEARCH_CODEX_DIR", HOME / ".codex" / "sessions")
 OPENCODE_DB = _path("SESSIONS_SEARCH_OPENCODE_DB", HOME / ".local" / "share" / "opencode" / "opencode.db")
 HERMES_SESSIONS = _path("SESSIONS_SEARCH_HERMES_DIR", HOME / ".hermes" / "sessions")
+GROK_SESSIONS = _path("SESSIONS_SEARCH_GROK_DIR", HOME / ".grok" / "sessions")

@@ -20,7 +20,7 @@ from .adapters import build_adapters
 from .indexer import reindex
 from .search import HL_CLOSE, HL_OPEN, index_stats, search
 
-AGENTS = ["claude", "codex", "opencode", "hermes"]
+AGENTS = ["claude", "codex", "opencode", "hermes", "grok"]
 
 
 # --------------------------------------------------------------------------- #

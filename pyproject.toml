@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sessions-search"
 version = "0.1.0"
-description = "Fast full-text search across all your agent session histories (Claude Code, Codex, opencode, Hermes)."
+description = "Fast full-text search across all your agent session histories (Claude Code, Codex, opencode, Hermes, Grok)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-keywords = ["search", "sessions", "claude-code", "codex", "opencode", "llm", "fts5", "tui"]
+keywords = ["search", "sessions", "claude-code", "codex", "opencode", "grok", "llm", "fts5", "tui"]
 classifiers = [
     "License :: OSI Approved :: MIT License",
     "Environment :: Console",
