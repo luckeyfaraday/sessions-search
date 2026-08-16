@@ -1,6 +1,6 @@
 """Normalized records shared by every adapter, plus timestamp helpers.
 
-The whole point of the project is that four very different on-disk formats all
+The whole point of the project is that five very different on-disk formats all
 collapse into these two dataclasses, so the indexer and search layer never need
 to know which agent a record came from.
 """
@@ -25,7 +25,7 @@ class Message:
 class SessionMeta:
     """Everything we know about a session apart from its messages."""
 
-    agent: str  # claude | codex | opencode | hermes
+    agent: str  # claude | codex | opencode | hermes | grok
     source_id: str  # the agent's own id for the session (unique within the agent)
     source_path: str  # file path, or "<db>#<id>" for db-backed sources
     fingerprint: str  # changes iff the source changed (mtime:size, or time_updated)

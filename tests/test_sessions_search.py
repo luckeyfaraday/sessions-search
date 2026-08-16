@@ -11,6 +11,7 @@ import pytest
 from sessions_search import db
 from sessions_search.adapters.claude import ClaudeAdapter
 from sessions_search.adapters.codex import CodexAdapter
+from sessions_search.adapters.grok import GrokAdapter
 from sessions_search.adapters.hermes import HermesAdapter
 from sessions_search.adapters.opencode import OpencodeAdapter
 from sessions_search.indexer import reindex
@@ -96,6 +97,31 @@ def hermes_root(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def grok_root(tmp_path: Path) -> Path:
+    root = tmp_path / "grok"
+    sess = root / "%2Fwork%2Fapp" / "019f7fa1-489d-7e93-8cd0-1a10feef0724"
+    write_jsonl(
+        sess / "chat_history.jsonl",
+        [
+            {"type": "system", "content": "system_noise_should_skip"},
+            {"type": "user", "content": [{"type": "text", "text": "Fix the manifold widget"}]},
+            {"type": "reasoning",
+             "summary": [{"type": "summary_text", "text": "thinking about the widget"}]},
+            {"type": "assistant", "content": "Fixed it in widget.py",
+             "tool_calls": [{"id": "c1", "name": "bash", "arguments": "{}"}]},
+            {"type": "tool_result", "tool_call_id": "c1", "content": "tool_noise_should_skip"},
+        ],
+    )
+    (sess / "summary.json").write_text(json.dumps({
+        "info": {"id": "019f7fa1-489d-7e93-8cd0-1a10feef0724", "cwd": "/work/app"},
+        "generated_title": "Manifold widget fix",
+        "created_at": "2026-05-04T09:00:00Z",
+        "updated_at": "2026-05-04T09:30:00Z",
+    }), encoding="utf-8")
+    return root
+
+
+@pytest.fixture
 def opencode_db(tmp_path: Path) -> Path:
     path = tmp_path / "opencode.db"
     conn = sqlite3.connect(path)
@@ -161,6 +187,34 @@ def test_hermes_adapter_both_shapes(hermes_root):
     assert "tool_noise_should_skip" not in texts
 
 
+def test_grok_adapter_reads_chat_history(grok_root):
+    sessions = list(GrokAdapter(grok_root).iter_sessions())
+    assert len(sessions) == 1
+    s = sessions[0]
+    assert s.meta.agent == "grok"
+    assert s.meta.source_id == "019f7fa1-489d-7e93-8cd0-1a10feef0724"
+    assert s.meta.project == "/work/app"  # from summary.json, not the encoded dir
+    assert s.meta.title == "Manifold widget fix"
+    assert s.meta.started_at == parse_ts("2026-05-04T09:00:00Z")
+    assert s.meta.ended_at == parse_ts("2026-05-04T09:30:00Z")
+    texts = "\n".join(m.text for m in s.messages)
+    assert "Fix the manifold widget" in texts
+    assert "thinking about the widget" in texts  # reasoning merged into assistant turn
+    assert "Fixed it in widget.py" in texts
+    assert "system_noise_should_skip" not in texts
+    assert "tool_noise_should_skip" not in texts
+    assert all(m.role in ("user", "assistant") for m in s.messages)
+
+
+def test_grok_adapter_without_summary_json(grok_root):
+    sess = next(grok_root.glob("*/*"))
+    (sess / "summary.json").unlink()
+    s = next(iter(GrokAdapter(grok_root).iter_sessions()))
+    assert s.meta.project == "/work/app"  # falls back to decoding the dir name
+    assert s.meta.title.startswith("Fix the manifold widget")  # first user message
+    assert s.meta.started_at is None
+
+
 def test_opencode_adapter_reads_db(opencode_db):
     sessions = list(OpencodeAdapter(opencode_db).iter_sessions())
     assert len(sessions) == 1
@@ -176,13 +230,14 @@ def test_opencode_adapter_reads_db(opencode_db):
 # indexer + search tests
 # --------------------------------------------------------------------------- #
 @pytest.fixture
-def indexed(tmp_path, claude_root, codex_root, hermes_root, opencode_db):
+def indexed(tmp_path, claude_root, codex_root, hermes_root, opencode_db, grok_root):
     conn = db.connect(tmp_path / "index.db")
     adapters = [
         ClaudeAdapter(claude_root),
         CodexAdapter(codex_root),
         HermesAdapter(hermes_root),
         OpencodeAdapter(opencode_db),
+        GrokAdapter(grok_root),
     ]
     stats = reindex(conn, adapters)
     return conn, adapters, stats
@@ -192,8 +247,8 @@ def test_search_finds_across_agents(indexed):
     conn, _adapters, _stats = indexed
     hits = search(conn, "manifold")
     agents = {h.agent for h in hits}
-    # "manifold" appears in claude, codex, hermes and opencode fixtures
-    assert agents == {"claude", "codex", "hermes", "opencode"}
+    # "manifold" appears in every agent's fixture
+    assert agents == {"claude", "codex", "hermes", "opencode", "grok"}
 
 
 def test_search_agent_filter(indexed):

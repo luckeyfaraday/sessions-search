@@ -23,7 +23,7 @@ from .adapters import build_adapters
 from .models import Session
 from .search import HL_CLOSE, HL_OPEN, search
 
-ALL_AGENTS = ["claude", "codex", "opencode", "hermes"]
+ALL_AGENTS = ["claude", "codex", "opencode", "hermes", "grok"]
 _WORD = re.compile(r"\w+", re.UNICODE)
 
 
@@ -104,12 +104,13 @@ class SearchApp(App):
         Binding("2", "toggle_agent('codex')", "codex"),
         Binding("3", "toggle_agent('opencode')", "opencode"),
         Binding("4", "toggle_agent('hermes')", "hermes"),
+        Binding("5", "toggle_agent('grok')", "grok"),
     ]
 
     def __init__(self, agents: list[str] | None = None) -> None:
         super().__init__()
         # Selected agents to filter to. An EMPTY set means "all agents" (no
-        # filter); F1-F4 toggle membership, so the first press focuses one agent.
+        # filter); 1-5 toggle membership, so the first press focuses one agent.
         self.selected: set[str] = set(agents) if agents else set()
         self.adapters = {a.agent: a for a in build_adapters()}
         self.last_query = ""
@@ -117,7 +118,7 @@ class SearchApp(App):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        yield Input(placeholder="Search all sessions…  (Enter/Tab → results, then 1-4 focus an agent)", id="q")
+        yield Input(placeholder="Search all sessions…  (Enter/Tab → results, then 1-5 focus an agent)", id="q")
         yield Static("", id="status")
         yield ListView(id="results")
         yield Footer()
@@ -158,7 +159,7 @@ class SearchApp(App):
         effective = self.selected or set(ALL_AGENTS)
         status = Text()
         status.append(f"{n} session(s) · {ms:.0f} ms   ", style="dim")
-        for key, agent in zip(("1", "2", "3", "4"), ALL_AGENTS):
+        for key, agent in zip(("1", "2", "3", "4", "5"), ALL_AGENTS):
             on = agent in effective
             status.append(f"{key}:", style="dim")
             status.append(f"{'●' if on else '○'}{agent}  ", style="bold cyan" if on else "dim")
