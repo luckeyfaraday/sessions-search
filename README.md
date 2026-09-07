@@ -8,8 +8,8 @@ instantly see every session, from any agent, that mentions it.
 
 A small Python indexer reads each agent's on-disk sessions, normalizes them into a
 uniform shape, and stores the **conversation text** (your messages + the assistant's
-replies and reasoning — no tool noise) in a local **SQLite FTS5** index. Search runs
-against that prebuilt index in single-digit milliseconds, so it never makes you wait.
+replies and reasoning — no tool noise) in a local **SQLite FTS5** index. Word searches
+use that prebuilt index; Chinese fragments also search the stored message text.
 Indexing is decoupled and **incremental**: only new or changed sessions are reparsed.
 
 | Agent | Source |
@@ -64,6 +64,21 @@ the results list, then `1`–`4` filter.)
 
 Plain words are ANDed with prefix matching on the last token (great for as-you-type).
 Use `"quotes"` for an exact phrase and `OR` / `NOT` / `*` for FTS5 boolean queries.
+
+For ordinary queries, terms containing Chinese characters match anywhere inside a
+message. For example, `历史对话` finds `后来我们讨论了历史对话搜索`, and
+`settings 历史对话` requires both terms in the same message. Separate English terms
+keep their existing stemming and last-token prefix behavior. Results show a short,
+highlighted excerpt around a Chinese match, including English FTS matches within
+that excerpt. Han-containing terms are literal substrings with ASCII case folding;
+they do not use stemming, accent folding, or traditional/simplified conversion.
+Quotes and explicit FTS5 operators still use FTS token semantics; omit them when
+searching for a Chinese fragment.
+
+This works with existing indexes without rebuilding or additional dependencies.
+Chinese-only queries scan stored message text and show newest matching messages
+first, so they can be slower on large histories. Mixed queries use the English
+FTS terms to narrow and rank candidates. Agent and date filters apply to both.
 
 ## Agent skill
 
