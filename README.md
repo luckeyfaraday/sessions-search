@@ -69,8 +69,11 @@ For ordinary queries, terms containing Chinese characters match anywhere inside 
 message. For example, `历史对话` finds `后来我们讨论了历史对话搜索`, and
 `settings 历史对话` requires both terms in the same message. Separate English terms
 keep their existing stemming and last-token prefix behavior. Results show a short,
-highlighted excerpt around a Chinese match. Quotes and explicit FTS5 operators
-still use FTS token semantics; omit them when searching for a Chinese fragment.
+highlighted excerpt around a Chinese match, including English FTS matches within
+that excerpt. Han-containing terms are literal substrings with ASCII case folding;
+they do not use stemming, accent folding, or traditional/simplified conversion.
+Quotes and explicit FTS5 operators still use FTS token semantics; omit them when
+searching for a Chinese fragment.
 
 This works with existing indexes without rebuilding or additional dependencies.
 Chinese-only queries scan stored message text and show newest matching messages

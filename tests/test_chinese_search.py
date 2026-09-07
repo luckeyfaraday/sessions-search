@@ -113,6 +113,50 @@ def test_mixed_query_snippet_shows_chinese_hit_even_after_english_match(message_
     assert "\x02历史对话\x03" in hit.snippet
 
 
+def test_mixed_snippet_highlights_english_stems_and_prefixes(message_index):
+    conn, add = message_index
+    add("mixed", [("The setting is running，后来讨论了历史对话搜索", 100)])
+    snippet = search(conn, "settings 历史对话 run", hl_open="<hit>", hl_close="</hit>")[0].snippet
+    for term in ("setting", "running", "历史对话"):
+        assert f"<hit>{term}</hit>" in snippet
+
+
+def test_mixed_snippet_merges_overlapping_fts_and_substring_highlights(message_index):
+    conn, add = message_index
+    add("overlap", [("Codex历史检索", 100)])
+    snippet = search(conn, "历史 co", hl_open="<hit>", hl_close="</hit>")[0].snippet
+    assert snippet == "<hit>Codex历史检索</hit>"
+
+
+def test_mixed_snippet_clips_highlights_at_excerpt_boundaries(message_index):
+    conn, add = message_index
+    add("long-token", [("Codex" + "前" * 300 + "历史对话" + "后" * 300, 100)])
+    snippet = search(conn, "历史对话 co", hl_open="<hit>", hl_close="</hit>")[0].snippet
+    assert snippet.startswith("…<hit>") and snippet.endswith("</hit>…")
+    assert snippet.count("<hit>") == snippet.count("</hit>") == 1
+    assert "历史对话" in snippet and len(snippet) < 200
+
+
+def test_substring_highlight_uses_the_same_case_rules_as_matching(message_index):
+    conn, add = message_index
+    # Python's Unicode IGNORECASE equates long s with s; SQLite does not.
+    add("case", [("ſ中文" + "前" * 200 + "s中文", 100)])
+    snippet = search(conn, "s中文")[0].snippet
+    assert "\x02s中文\x03" in snippet
+    assert "ſ中文" not in snippet
+
+
+@pytest.mark.parametrize(("text", "query"), [
+    ("before\x00后来讨论了历史对话搜索", "历史对话"),
+    ("before\x00后来讨论了Codex历史搜索", "codex历史"),
+    ("前" + "中" * 50001 + "后", "中" * 50001),
+], ids=["nul-chinese", "nul-mixed", "long-fragment"])
+def test_literal_search_handles_nul_text_and_long_fragments(message_index, text, query):
+    conn, add = message_index
+    add("literal", [(text, 100)])
+    assert [hit.source_id for hit in search(conn, query)] == ["literal"]
+
+
 def test_explicit_fts_syntax_keeps_existing_token_semantics(message_index):
     conn, add = message_index
     add("whole-word", [("历史对话", 100)])
