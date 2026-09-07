@@ -1,9 +1,9 @@
 """Query the FTS5 index and group hits into ranked sessions.
 
 ``search()`` is a pure read over the index shared by both the CLI and the TUI.
-It scans the best-ranked matching *messages*, then collapses them into
-*sessions* (best BM25 wins, matches counted), each carrying a highlighted
-snippet — so the user sees "which sessions mention this", newest-relevance first.
+It scans matching *messages*, then collapses them into *sessions*, each carrying
+a highlighted snippet. FTS queries use BM25; Chinese-only substring queries use
+message recency because token-based ranking cannot rank those substring hits.
 """
 
 from __future__ import annotations
@@ -19,6 +19,13 @@ HL_CLOSE = "\x03"
 _WORD = re.compile(r"\w+", re.UNICODE)
 # If the user is clearly writing FTS5 syntax themselves, pass it through verbatim.
 _HAS_OPERATOR = re.compile(r'["*()]|(?:\bAND\b|\bOR\b|\bNOT\b|\bNEAR\b)')
+
+
+# Han ideographs, including compatibility and supplementary-plane forms.
+_HAN = re.compile(
+    r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
+    r"\U00020000-\U0002ffff\U00030000-\U000323af]"
+)
 
 
 @dataclass(slots=True)
@@ -57,6 +64,17 @@ def build_match(query: str) -> str | None:
     return " ".join(parts)
 
 
+def _substring_snippet(
+    text: str, pattern: re.Pattern[str], hl_open: str, hl_close: str,
+) -> str:
+    """Keep a short excerpt around a Han substring and retain original casing."""
+    match = pattern.search(text)
+    start = max(0, match.start() - 60) if match else 0
+    end = min(len(text), max(start + 160, match.end() if match else 0))
+    snippet = pattern.sub(lambda m: hl_open + m.group() + hl_close, text[start:end])
+    return ("…" if start else "") + snippet + ("…" if end < len(text) else "")
+
+
 def search(
     conn: sqlite3.Connection,
     query: str,
@@ -73,8 +91,29 @@ def search(
     if match is None:
         return []
 
-    where = ["messages_fts MATCH ?"]
-    params: list = [match]
+    # unicode61 treats a continuous Chinese sentence as one token. For ordinary
+    # input, require Han-containing terms as literal substrings of the message.
+    # Keep other terms on FTS, including the original last-token prefix rule.
+    # Explicit FTS syntax is deliberately passed through unchanged.
+    tokens = _WORD.findall(query) if not _HAS_OPERATOR.search(query) else []
+    substrings = [token for token in tokens if _HAN.search(token)]
+    substring_pattern = None
+    if substrings:
+        match = " ".join(
+            f'"{token}"' + ("*" if i == len(tokens) - 1 else "")
+            for i, token in enumerate(tokens) if not _HAN.search(token)
+        ) or None
+        substring_pattern = re.compile(
+            "|".join(re.escape(term) for term in sorted(set(substrings), key=len, reverse=True)),
+            re.IGNORECASE,
+        )
+
+    where = ["messages_fts MATCH ?"] if match else []
+    params: list = [match] if match else []
+    for term in substrings:
+        where.append("m.text LIKE ? ESCAPE '\\'")
+        escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        params.append(f"%{escaped}%")
     if agents:
         where.append(f"s.agent IN ({','.join('?' * len(agents))})")
         params.extend(agents)
@@ -85,21 +124,29 @@ def search(
         where.append("m.ts <= ?")
         params.append(until)
 
+    # No schema change or reindex is needed: the source text is already stored.
+    # Mixed queries still narrow candidates and rank them through the FTS index.
+    from_sql = "messages m"
+    if match:
+        from_sql = "messages_fts JOIN messages m ON m.id = messages_fts.rowid"
+    rank_sql = "bm25(messages_fts)" if match else "0.0"
+    snippet_sql = "m.text" if substrings else "snippet(messages_fts, 0, ?, ?, '…', 12)"
+    order_sql = "rank" if match else "m.ts DESC, m.id DESC"
     sql = f"""
         SELECT m.session_id AS sid, s.agent, s.source_id, s.source_path, s.project,
                s.title, s.started_at, s.ended_at, m.ts AS mts,
-               bm25(messages_fts) AS rank,
-               snippet(messages_fts, 0, ?, ?, '…', 12) AS snip
-        FROM messages_fts
-        JOIN messages m ON m.id = messages_fts.rowid
+               {rank_sql} AS rank,
+               {snippet_sql} AS snip
+        FROM {from_sql}
         JOIN sessions s ON s.id = m.session_id
         WHERE {' AND '.join(where)}
-        ORDER BY rank
+        ORDER BY {order_sql}
         LIMIT ?
     """
-    args = [hl_open, hl_close, *params, scan_limit]
+    args = [*params, scan_limit] if substrings else [hl_open, hl_close, *params, scan_limit]
     try:
-        rows = conn.execute(sql, args).fetchall()
+        # Stream rows so substring queries do not retain every full message.
+        rows = conn.execute(sql, args)
     except sqlite3.OperationalError:
         # Malformed FTS expression (common mid-typing) — return nothing quietly.
         return []
@@ -110,6 +157,9 @@ def search(
         sid = r["sid"]
         existing = hits.get(sid)
         if existing is None:
+            snippet = r["snip"]
+            if substring_pattern is not None:
+                snippet = _substring_snippet(snippet, substring_pattern, hl_open, hl_close)
             hits[sid] = Hit(
                 session_id=sid,
                 agent=r["agent"],
@@ -122,7 +172,7 @@ def search(
                 match_ts=r["mts"],
                 rank=r["rank"],
                 match_count=1,
-                snippet=r["snip"],
+                snippet=snippet,
             )
         else:
             existing.match_count += 1
